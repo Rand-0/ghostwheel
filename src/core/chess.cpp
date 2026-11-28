@@ -303,6 +303,9 @@ constexpr std::array<uint64_t, 64> KING_MOVEMENT_MASKS = calculateKingMovementMa
 constexpr std::array<std::array<Direction, 64>, 64> MOVE_DIRECTION_LOOKUP_TABLE =
         calcMoveDirectionLookupTable();
 
+// half-moves without a capture or pawn move before a draw (50 moves each)
+constexpr unsigned FIFTY_MOVE_RULE_HALFMOVES = 100;
+
 // determine if, to find the first piece, which blocks the movement of bishop,
 // rook or queen (sliding pieces), the mask must be scanned from the least or
 // most significant bit?
@@ -1199,7 +1202,7 @@ bool ChessGame::loadFEN(const std::string& position_string)
     {
         n_halfmoves = std::stoul(halfmoves);
         n_fullmoves = std::stoul(moves);
-        if (n_fullmoves < 1)
+        if (n_fullmoves < 1 || n_halfmoves > FIFTY_MOVE_RULE_HALFMOVES)
         {
             throw std::out_of_range("");
         }
@@ -1680,7 +1683,7 @@ ChessGame::Status ChessGame::makeMove(unsigned move_index)
     {
         nNonCaptures_ = 0;
     }
-    else if (++nNonCaptures_ >= 50)
+    else if (++nNonCaptures_ >= FIFTY_MOVE_RULE_HALFMOVES)
     {
         moves_.clear();
         return end_ = Status::Draw;
