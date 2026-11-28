@@ -4,6 +4,9 @@
 #include <vector>
 #include <string>
 #include <unordered_map>
+#include <random>
+#include <cstdint>
+#include <cstddef>
 
 class Engine
 {
@@ -52,9 +55,26 @@ private:
 
     ChessGame currentGameState;
 
+    std::mt19937 randnum; ///random number generator used for expansion and simulation
+
+    ///runs MCTS iterations for as long as keepSearching() returns true, then makes and returns the best move
+    template <typename Predicate>
+    int search(Predicate keepSearching);
+
 public:
 
+    ///searches for nSec seconds, makes the best move and returns its index
     int calcNextMove(unsigned short nSec);
+
+    ///searches for exactly nIterations MCTS iterations, makes the best move and returns its index
+    ///together with a fixed seed this makes the search fully repeatable
+    int calcNextMoveIterations(unsigned int nIterations);
+
+    ///returns the node of the given position or nullptr if it is not in the tree
+    const Node* findNode(ChessGame::Hash ID) const;
+
+    ///number of positions stored in the tree
+    std::size_t treeSize() const;
 
     int checkmateInOne();
 
@@ -76,5 +96,7 @@ public:
 
     void treePreparation();
     
-    Engine();
+    Engine(); ///seeds the random number generator from std::random_device
+
+    explicit Engine(std::uint32_t seed); ///fixed seed - repeatable results
 };

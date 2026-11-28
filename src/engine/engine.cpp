@@ -13,8 +13,6 @@
 
 ///DEFINITIONS
 
-static std::mt19937 randnum(std::random_device{}()); ///generating random number
-
 Engine::IDnMove::IDnMove(Node* pointToKid, unsigned char nm)
 {
     pointer = pointToKid;
@@ -52,10 +50,25 @@ Engine::Node& Engine::Node::operator=(const Node& rhs)
     return *this;
 }
 
-Engine::Engine()
+Engine::Engine():Engine(std::random_device{}())
+{
+}
+
+Engine::Engine(std::uint32_t seed) : randnum(seed)
 {
     cUCB = 1.4142;
     treePreparation();
+}
+
+const Engine::Node* Engine::findNode(ChessGame::Hash ID) const
+{
+    auto it = MCTStree.find(ID);
+    return it == MCTStree.end() ? nullptr : &it->second;
+}
+
+std::size_t Engine::treeSize() const
+{
+    return MCTStree.size();
 }
 
 void Engine::loadGame(ChessGame game)
@@ -287,27 +300,40 @@ void Engine::nodeSelection(ChessGame game, ChessGame::Hash currentID)
 
 ///Main function
 
-int Engine::calcNextMove(unsigned short nSec) ///return the best move in the game, on the level after nSec
+template <typename Predicate>
+int Engine::search(Predicate keepSearching)
 {
-    ///Defining the duration of the main loop
-    std::chrono::seconds time(nSec);
-    auto endTime = std::chrono::high_resolution_clock::now() + time;
-
     ///Firstly checking if the game ends in one move
     int isCheckmate = checkmateInOne();
 
     if(isCheckmate != -1)
+    {
+        makeMove(isCheckmate); ///keeping the internal game state in sync with the returned move
         return isCheckmate;
+    }
 
     ChessGame::Hash currentID = currentGameState.hash();
 
     ///Main loop
-    while(std::chrono::high_resolution_clock::now() < endTime)
+    while(keepSearching())
     {
-        nodeSelection(currentGameState, currentID); ///call nodeSelection for the whole duration
+        nodeSelection(currentGameState, currentID);
     }
 
-    ///when the time ends, choosing the best move
-    makeMove(selectBestMove(currentID));
-    return selectBestMove(currentID);
+    ///when the search ends, choosing the best move
+    int bestMove = selectBestMove(currentID);
+    makeMove(bestMove);
+    return bestMove;
+}
+
+int Engine::calcNextMove(unsigned short nSec) ///return the best move in the game, on the level after nSec
+{
+    auto endTime = std::chrono::high_resolution_clock::now() + std::chrono::seconds(nSec);
+
+    return search([endTime] { return std::chrono::high_resolution_clock::now() < endTime; });
+}
+
+int Engine::calcNextMoveIterations(unsigned int nIterations)
+{
+    return search([&nIterations] { return nIterations-- > 0; });
 }
