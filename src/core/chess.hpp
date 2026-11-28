@@ -176,6 +176,9 @@ private:
     // Check if move was a pawn double-step (pawn advance).
     static bool isPawnDoubleStep(const Move& move);
 
+    // square of the pawn which can be captured en passant, -1 if there is none
+    uint8_t enPassantSquare() const;  
+
 public:
     
     // Initializes game and sets all pieces at their starting positions.

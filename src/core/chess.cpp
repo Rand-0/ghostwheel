@@ -882,6 +882,11 @@ bool ChessGame::update()
     return check;
 }
 
+uint8_t ChessGame::enPassantSquare() const
+{
+    return enPassant_ ? prevMove_.trg_square : uint8_t(-1);
+}
+
 bool ChessGame::isDead() const
 {
     uint64_t occupied = white_ | black_;
@@ -1025,7 +1030,7 @@ bool ChessGame::operator==(const ChessGame& rhs) const
             bishops_ == rhs.bishops_ && rooks_ == rhs.rooks_ &&
             queens_ == rhs.queens_ && kings_ == rhs.kings_ &&
             black_ == rhs.black_ && white_ == rhs.white_ &&
-            isBlacksMove_ == rhs.isBlacksMove_ && enPassant_ == rhs.enPassant_ &&
+            isBlacksMove_ == rhs.isBlacksMove_ && enPassantSquare() == rhs.enPassantSquare() &&
             castlingSB_ == rhs.castlingSB_ && castlingSW_ == rhs.castlingSW_ &&
             castlingLB_ == rhs.castlingLB_ && castlingLW_ == rhs.castlingLW_ &&
             end_ == rhs.end_ && nNonCaptures_ == rhs.nNonCaptures_;
@@ -1892,7 +1897,7 @@ ChessGame::Hash ChessGame::hash() const
     auto hash_key = asBytes(
         pawns_, knights_, bishops_, rooks_, queens_, kings_, black_, white_,
         (int)end_, nNonCaptures_, castlingSB_, castlingSW_, castlingLB_,
-        castlingLW_, enPassant_, isBlacksMove_);
+        castlingLW_, enPassantSquare(), isBlacksMove_);
     uint64_t hash[2] = {};
     MurmurHash3_x64_128(&hash_key[0], hash_key.size(), HASH_SEED, hash);
     return Hash{hash[0], hash[1]};
