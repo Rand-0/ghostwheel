@@ -124,7 +124,7 @@ void Engine::Node::addChild(Node* pointToKid, unsigned char nmove)
 float Engine::Node::calcUCB(unsigned int nSim) const
 {
     return (denominator ? 
-           ((numerator/(2*denominator)) + ref->cUCB*sqrt(log(nSim)/denominator))
+           ((numerator/(2.0f*denominator)) + ref->cUCB*sqrt(log((float)nSim)/denominator))
            : std::numeric_limits<float>::max());
 }
 
