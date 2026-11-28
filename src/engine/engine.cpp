@@ -328,6 +328,9 @@ int Engine::search(Predicate keepSearching)
 
 int Engine::calcNextMove(unsigned short nSec) ///return the best move in the game, on the level after nSec
 {
+    if(nSec == 0)
+        throw std::invalid_argument("Search time must be at least 1 second");
+
     auto endTime = std::chrono::high_resolution_clock::now() + std::chrono::seconds(nSec);
 
     return search([endTime] { return std::chrono::high_resolution_clock::now() < endTime; });
@@ -335,5 +338,8 @@ int Engine::calcNextMove(unsigned short nSec) ///return the best move in the gam
 
 int Engine::calcNextMoveIterations(unsigned int nIterations)
 {
+    if(nIterations == 0)
+        throw std::invalid_argument("Number of iterations must be at least 1");
+
     return search([&nIterations] { return nIterations-- > 0; });
 }
