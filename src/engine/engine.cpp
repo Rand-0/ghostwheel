@@ -114,7 +114,6 @@ void Engine::Node::saveResult(unsigned char result)
     {
         ++denominator;
     }
-    ++denominator;
 }
 
 void Engine::Node::addChild(Node* pointToKid, unsigned char nmove)
