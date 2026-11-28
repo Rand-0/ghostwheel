@@ -1,0 +1,27 @@
+accuracyTest
+1k5r/pP3ppp/3p2b1/1BN1n3/1Q2P3/P1B5/KP3P1P/7q w - - 1 0;Na6+
+3r4/pR2N3/2pkb3/5p2/8/2B5/qP3PPP/4R1K1 w - - 1 0;Be5+
+Q4R2/3kr3/1q3n1p/2p1p1p1/1p1bP1P1/1B1P3P/2PBK3/8 w - - 1 0;Qc8+
+r2qk2r/pb4pp/1n2Pb2/2B2Q2/p1p5/2P5/2B2PPP/RN2R1K1 w - - 1 0;Qg6+
+6k1/5p2/1p5p/p4Np1/5q2/Q6P/PPr5/3R3K w - - 1 0;Qf8+
+r1b2k1r/ppp1bppp/8/1B1Q4/5q2/2P5/PPP2PPP/R3R1K1 w - - 1 0;Qd8+
+r3k2r/ppp2Npp/1b5n/4p2b/2B1P2q/BQP2P2/P5PP/RN5K w kq - 1 0;Bb5+
+2r5/2p2k1p/pqp1RB2/2r5/PbQ2N2/1P3PP1/2P3P1/4R2K w - - 1 0;Re7+
+rnb1kb1r/pp3ppp/2p5/4q3/4n3/3Q4/PPPB1PPP/2KR1BNR w - - 0 1;Qd8
+8/p3q2k/1p2p1p1/r2bQ3/3P2R1/8/6P1/5R1K w - - 0 1;Rf7+
+3r1rk1/2qP1p2/p2R2pp/6b1/6P1/2pQR2P/P1B2P2/6K1 w - - 1 0;Rxg6
+4rrk1/pppb4/7p/3P2pq/3Q4/2P3P1/PP3nKP/R3RNN1 b - - 0 1;Bh3
+r2n1rk1/1ppb2pp/1p1p4/3Ppq1n/2B3P1/2P4P/PP1N1P1K/R2Q1RN1 b - - 0 1;Qxf2
+r1b1r1kq/pppnpp1p/1n4pB/8/4N2P/1BP5/PP1PQPP1/R3K2R w KQ - 0 1;Bxf7+
+5B2/6P1/1p6/8/1N6/kP6/2K5/8 w - - 0 1;g8=N
+
+speedTest
+rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
+r2qk2r/pb4pp/1n2Pb2/2B2Q2/p1p5/2P5/2B2PPP/RN2R1K1 w - - 1 0
+1k1r4/p1p5/1p6/8/8/7P/5PP1/4R1K1 w - - 0 1
+
+testMovesValues
+1k5r/pP3ppp/3p2b1/1BN1n3/1Q2P3/P1B5/KP3P1P/7q w - - 1 0
+
+liabilityTest
+2r5/2p2k1p/pqp1RB2/2r5/PbQ2N2/1P3PP1/2P3P1/4R2K w - - 1 0;Re7+
