@@ -12,6 +12,7 @@ Image
     property string     type:       "pawn"
     property bool       is_black:   false
     property int        square_id:  is_black ? 76 : -13
+    property bool       interactive: false // can be selected and dragged
 
     function mod(x, m) { return x >= 0 ? x % m : x % m + m }
     function x_binding(square_id) {return width  * (7 - mod(square_id, 8))}
@@ -75,6 +76,7 @@ Image
     {
         id: drag_area
         anchors.fill: parent
+        enabled: piece.interactive
         drag.target: parent
         drag.minimumX: 0
         drag.minimumY: 0

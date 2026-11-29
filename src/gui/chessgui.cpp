@@ -109,6 +109,11 @@ void ChessGui::setPosition(const std::string& fen_position)
 
 void ChessGui::makeMove(int from, int to)
 {
+    if (!humanCanMove())
+    {
+        return;
+    }
+
     const auto& moves = possibleMoves();
 
     for (unsigned i = 0; i < moves.size(); ++i)
@@ -122,6 +127,7 @@ void ChessGui::makeMove(int from, int to)
             else
             {
                 playMove(i);
+                emit humanMoved();
             }
             return;
         }
@@ -146,6 +152,7 @@ void ChessGui::promote(int piece)
             && static_cast<int>(moves[i].promotion_piece) == piece)
         {
             playMove(i);
+            emit humanMoved();
             return;
         }
     }
@@ -163,6 +170,19 @@ void ChessGui::playMove(unsigned n)
     new_position.makeMove(n);
     updatePosition(new_position, false);
     clearMoveHighlights();
+}
+
+void ChessGui::setInputEnabled(bool enabled)
+{
+    inputEnabled_ = enabled;
+
+    if (!enabled)
+    {
+        closePromotionPicker();
+        clearMoveHighlights();
+    }
+
+    updateInteractivePieces();
 }
 
 void ChessGui::removePiece(int square_id, bool play_animation)
@@ -214,6 +234,11 @@ ChessGui::~ChessGui()
 void ChessGui::pieceSelected(int square_id)
 {
     clearMoveHighlights();
+
+    if (!humanCanMove())
+    {
+        return;
+    }
 
     auto move_list = ChessGame::possibleMoves();
     for (auto& move : move_list)
@@ -284,6 +309,21 @@ void ChessGui::clearMoveHighlights()
         h->deleteLater();
     }
     highlightsVector_.clear();
+}
+
+bool ChessGui::humanCanMove() const
+{
+    return inputEnabled_ && !blackMoves();
+}
+
+void ChessGui::updateInteractivePieces()
+{
+    for (auto piece : pieceVector_)
+    {
+        piece->setProperty(
+                    "interactive",
+                    humanCanMove() && !piece->property("is_black").toBool());
+    }
 }
 
 void ChessGui::openPromotionPicker(int from, int to)
@@ -457,4 +497,5 @@ void ChessGui::updatePosition(const ChessGame& new_position, bool animate_remova
     }
 
     ChessGame::operator=(new_position);
+    updateInteractivePieces();
 }

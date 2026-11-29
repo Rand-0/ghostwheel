@@ -1,4 +1,5 @@
 #include "chessgui.hpp"
+#include "gamecontroller.hpp"
 #include <QGuiApplication>
 #include <QQuickView>
 #include <QDebug>
@@ -18,6 +19,12 @@ int main(int argc, char *argv[])
     {
         qDebug() << "Error loading Chessboard.qml";
     }
+
+    GameController controller(chess_gui);
+    QObject::connect(
+                &controller, &GameController::titleChanged,
+                &view, &QQuickView::setTitle);
+    controller.start();
 
     view.show();
 
