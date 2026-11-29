@@ -15,5 +15,6 @@
         <file>resources/Chessboard.qml</file>
         <file>resources/bishop_black.svg</file>
         <file>resources/MoveHighlight.qml</file>
+        <file>resources/PromotionPicker.qml</file>
     </qresource>
 </RCC>

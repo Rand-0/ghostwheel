@@ -47,6 +47,8 @@ ChessGui::ChessGui(QQmlEngine *engine, QQuickItem *parent)
                 engine, QUrl("qrc:/resources/Piece.qml"), parent);
     highlightComponent_ = new QQmlComponent(
                 engine, QUrl("qrc:/resources/MoveHighlight.qml"), parent);
+    promotionComponent_ = new QQmlComponent(
+                engine, QUrl("qrc:/resources/PromotionPicker.qml"), parent);
 
     if (pieceComponent_->isError())
     {
@@ -55,6 +57,10 @@ ChessGui::ChessGui(QQmlEngine *engine, QQuickItem *parent)
     if (highlightComponent_->isError())
     {
         printQmlComponentErrors(highlightComponent_);
+    }
+    if (promotionComponent_->isError())
+    {
+        printQmlComponentErrors(promotionComponent_);
     }
 
     auto pieces = piecesList();
@@ -103,13 +109,60 @@ void ChessGui::setPosition(const std::string& fen_position)
 
 void ChessGui::makeMove(int from, int to)
 {
-    ChessGame new_position = *this;
+    const auto& moves = possibleMoves();
 
-    if (new_position.makeMove(from, to))
+    for (unsigned i = 0; i < moves.size(); ++i)
     {
-        updatePosition(new_position, false);
-        clearMoveHighlights();
+        if (moves[i].src_square == from && moves[i].trg_square == to)
+        {
+            if (moves[i].promotion)
+            {
+                openPromotionPicker(from, to);
+            }
+            else
+            {
+                playMove(i);
+            }
+            return;
+        }
     }
+}
+
+void ChessGui::promote(int piece)
+{
+    if (!promotionPicker_)
+    {
+        return;
+    }
+
+    closePromotionPicker();
+    const auto& moves = possibleMoves();
+
+    for (unsigned i = 0; i < moves.size(); ++i)
+    {
+        if (moves[i].src_square == promotionFrom_
+            && moves[i].trg_square == promotionTo_
+            && moves[i].promotion
+            && static_cast<int>(moves[i].promotion_piece) == piece)
+        {
+            playMove(i);
+            return;
+        }
+    }
+}
+
+void ChessGui::cancelPromotion()
+{
+    closePromotionPicker();
+    clearMoveHighlights();
+}
+
+void ChessGui::playMove(unsigned n)
+{
+    ChessGame new_position = *this;
+    new_position.makeMove(n);
+    updatePosition(new_position, false);
+    clearMoveHighlights();
 }
 
 void ChessGui::removePiece(int square_id, bool play_animation)
@@ -150,6 +203,8 @@ void ChessGui::removePiece(int square_id, bool play_animation)
 
 ChessGui::~ChessGui()
 {
+    delete promotionPicker_;
+
     for (auto piece : pieceVector_)
     {
         delete piece;
@@ -231,6 +286,37 @@ void ChessGui::clearMoveHighlights()
     highlightsVector_.clear();
 }
 
+void ChessGui::openPromotionPicker(int from, int to)
+{
+    closePromotionPicker();
+
+    auto picker = qobject_cast<QQuickItem*>(
+                promotionComponent_->createWithInitialProperties(
+                    {{"square_id", to}, {"is_black", blackMoves()}}));
+
+    if (!picker)
+    {
+        qDebug() << "Error creating instance of PromotionPicker";
+        return;
+    }
+
+    picker->setParentItem(qobject_cast<QQuickItem*>(promotionComponent_->parent()));
+    promotionPicker_ = picker;
+    promotionFrom_ = from;
+    promotionTo_ = to;
+}
+
+void ChessGui::closePromotionPicker()
+{
+    if (promotionPicker_)
+    {
+        // deletion is delayed because the picker may be handling a click right now
+        promotionPicker_->setVisible(false);
+        promotionPicker_->deleteLater();
+        promotionPicker_ = nullptr;
+    }
+}
+
 void ChessGui::movePiece(int from, int to)
 {
     pieceAt(from)->setProperty("square_id", to);
@@ -238,6 +324,8 @@ void ChessGui::movePiece(int from, int to)
 
 void ChessGui::updatePosition(const ChessGame& new_position, bool animate_removal)
 {
+    closePromotionPicker(); // a pending promotion applies to the old position only
+
     auto old_masks = masks();
     auto new_masks = new_position.masks();
     uint64_t diff_mask = 0;

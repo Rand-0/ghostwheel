@@ -23,8 +23,21 @@ public:
     // Checks if a move is valid, and if it is changes the gamestate and
     // animates the position change. If the move is not a valid move does
     // nothing.
+    // If the move is a promotion the gamestate is not changed yet, the promotion
+    // picker is opened instead.
     // 'from' and 'to' need to be valid square indices (<0, 63>)
     Q_INVOKABLE void makeMove(int from, int to);
+
+    // Finishes the pending promotion with the chosen piece (a value of
+    // ChessGame::Piece). Does nothing if there is no pending promotion.
+    Q_INVOKABLE void promote(int piece);
+
+    // Closes the promotion picker without making a move.
+    Q_INVOKABLE void cancelPromotion();
+
+    // Makes the n-th move from the list of all possible moves and animates the
+    // position change. Throws the same exceptions as ChessGame::makeMove(unsigned).
+    void playMove(unsigned n);
 
     // If play_animation is set to true, plays the removal animation of the
     // piece at square_id and then removes it after it has finished playing.
@@ -47,6 +60,8 @@ private:
     QQuickItem* pieceAt(int square_id);
     void addMoveHighlight(int from, int to, bool is_capture, bool is_promotion);
     void clearMoveHighlights();
+    void openPromotionPicker(int from, int to);
+    void closePromotionPicker();
 
     // Same as makeMove but does not check the move for validity.
     void movePiece(int from, int to);
@@ -55,7 +70,14 @@ private:
 
     QQmlComponent* pieceComponent_;
     QQmlComponent* highlightComponent_;
+    QQmlComponent* promotionComponent_;
     std::vector<QQuickItem*> pieceVector_;
     std::vector<QQuickItem*> highlightsVector_;
     std::queue<QQuickItem*> toRemoveQueue_;
+
+    // promotion picker and the move it was opened for, the picker is null if
+    // there is no pending promotion
+    QQuickItem* promotionPicker_ = nullptr;
+    int promotionFrom_ = 0;
+    int promotionTo_ = 0;
 };
