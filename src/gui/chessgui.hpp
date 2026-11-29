@@ -68,7 +68,7 @@ private slots:
 private:
 
     QQuickItem* pieceAt(int square_id);
-    void addMoveHighlight(int from, int to, bool is_capture, bool is_promotion);
+    void addMoveHighlight(int from, int to, bool is_capture);
     void clearMoveHighlights();
     bool humanCanMove() const;
     void updateInteractivePieces();

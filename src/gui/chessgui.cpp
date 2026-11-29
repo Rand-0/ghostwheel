@@ -248,7 +248,7 @@ void ChessGui::pieceSelected(int square_id)
         if (move.src_square == square_id && int(move.promotion_piece) == 0)
         {
             addMoveHighlight(
-                move.src_square, move.trg_square, move.capture, move.promotion);
+                move.src_square, move.trg_square, move.capture);
         }
     }
 }
@@ -277,7 +277,7 @@ QQuickItem *ChessGui::pieceAt(int square_id)
     return nullptr;
 }
 
-void ChessGui::addMoveHighlight(int from, int to, bool is_capture, bool is_promotion)
+void ChessGui::addMoveHighlight(int from, int to, bool is_capture)
 {
     auto piece = pieceAt(from);
     auto piece_source = piece->property("source");
@@ -287,8 +287,7 @@ void ChessGui::addMoveHighlight(int from, int to, bool is_capture, bool is_promo
                     {{"square_id", to},
                      {"selected_square", from},
                      {"source", piece_source},
-                     {"capture", is_capture},
-                     {"promotion", is_promotion}}));
+                     {"capture", is_capture}}));
 
     if (!highlight_item)
     {

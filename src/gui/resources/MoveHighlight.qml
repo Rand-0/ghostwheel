@@ -8,7 +8,6 @@ Item
     property int square_id: 0
     property int selected_square: 0
     property bool capture: false
-    property bool promotion: false
     property string source: ""
 
     function mod(x, m) { return x >= 0 ? x % m : x % m + m }
@@ -23,7 +22,7 @@ Item
     {
         id: ghost
         opacity: 0.3
-        visible: !(capture || promotion)
+        visible: !capture
         source: parent.source
     }
 
