@@ -74,6 +74,7 @@ std::size_t Engine::treeSize() const
 void Engine::loadGame(ChessGame game)
 {
     currentGameState = game;
+    MCTStree.clear();
     treePreparation();
 }
 

@@ -92,6 +92,7 @@ public:
 
     void makeMove(unsigned int nMove);
 
+    ///replaces the current game and discards the whole tree, so that it does not grow throughout the game
     void loadGame(ChessGame game);
 
     void treePreparation();
