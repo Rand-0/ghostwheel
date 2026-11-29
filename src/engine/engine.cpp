@@ -278,7 +278,9 @@ void Engine::nodeSelection(ChessGame game, ChessGame::Hash currentID)
 
     unsigned char nextMove;
 
-    while(!MCTStree[currentID].kids.empty())
+    ///The same node can be reached by different moves, and whether the game is drawn by repetition depends on them
+    ///That's why only the game itself can tell if it has ended, not the node
+    while(!game.ended() && !MCTStree[currentID].kids.empty())
     {
         std::tie(currentID, nextMove) = findBestChild(currentID);
         history.push_back(currentID);
@@ -288,7 +290,7 @@ void Engine::nodeSelection(ChessGame game, ChessGame::Hash currentID)
     unsigned char simResult;
 
     ///Since there is no kids of this node, we expand the leaf
-    if(MCTStree[currentID].canExpand)
+    if(!game.ended())
         simResult = leafExpansion(game, currentID);
     else if(game.status() == ChessGame::Status::Draw)
         simResult = 2;

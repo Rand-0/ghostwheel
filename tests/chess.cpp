@@ -2,6 +2,8 @@
 #include <gtest/gtest.h>
 #include <vector>
 #include <random>
+#include <stdexcept>
+#include <string>
 
 namespace
 {
@@ -618,4 +620,121 @@ TEST(ChessGame, nonCaptureCounterCaptureLoadFENTest)
     ASSERT_TRUE(g.loadFEN("8/4k3/1p6/8/6P1/2K5/8/1R6 w - - 7 1"));
 
     EXPECT_EQ(g.nonCaptureCounter(), 7);
+}
+
+namespace
+{
+    // Plays the given moves (UCI notation). Expects every move to be legal and
+    // the game to be still in progress after each of them.
+    void playWithoutEnding(ChessGame& game, const std::vector<std::string>& moves)
+    {
+        for (const auto& move : moves)
+        {
+            ASSERT_TRUE(game.makeMove(move)) << move;
+            ASSERT_FALSE(game.ended()) << move;
+        }
+    }
+}
+
+TEST(ChessGame, threefoldRepetitionTest)
+{
+    ChessGame g;
+    ASSERT_NO_FATAL_FAILURE(playWithoutEnding(g,
+        {"g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1"}));
+
+    // the starting position occurs for the third time
+    ASSERT_TRUE(g.makeMove("f6g8"));
+    EXPECT_EQ(g.status(), ChessGame::Status::Draw);
+    EXPECT_TRUE(g.possibleMoves().empty());
+    EXPECT_THROW(g.makeMove(0u), std::logic_error);
+}
+
+// The same position can be reached by different moves each time.
+TEST(ChessGame, threefoldRepetitionDifferentMovesTest)
+{
+    ChessGame g;
+    ASSERT_NO_FATAL_FAILURE(playWithoutEnding(g,
+        {"g1f3", "g8f6", "f3g1", "f6g8", "b1c3", "b8c6", "c3b1"}));
+
+    ASSERT_TRUE(g.makeMove("c6b8"));
+    EXPECT_EQ(g.status(), ChessGame::Status::Draw);
+}
+
+TEST(ChessGame, threefoldRepetitionPlayerToMoveTest)
+{
+    ChessGame g;
+    ASSERT_TRUE(g.loadFEN("4k3/8/8/8/8/8/8/R3K3 w - - 0 1"));
+
+    // the same squares are occupied for the third time, but by then it was black
+    // to move only once
+    ASSERT_NO_FATAL_FAILURE(playWithoutEnding(g,
+        {"a1a2", "e8d8", "a2a1", "d8e8", "a1a3", "e8d8", "a3a2", "d8e8", "a2a1"}));
+}
+
+// The positions before and after losing castling rights are different.
+TEST(ChessGame, threefoldRepetitionCastlingRightsTest)
+{
+    ChessGame g;
+    ASSERT_TRUE(g.loadFEN("4k3/8/8/8/8/8/8/4K2R w K - 0 1"));
+    ASSERT_NO_FATAL_FAILURE(playWithoutEnding(g,
+        {"h1h2", "e8d8", "h2h1", "d8e8", "h1h2", "e8d8", "h2h1", "d8e8"}));
+
+    // the position after the first move occurs for the third time
+    ASSERT_TRUE(g.makeMove("h1h2"));
+    EXPECT_EQ(g.status(), ChessGame::Status::Draw);
+}
+
+// The position in which capturing en passant is possible is different.
+TEST(ChessGame, threefoldRepetitionEnPassantTest)
+{
+    ChessGame g;
+    ASSERT_TRUE(g.loadFEN("4k3/8/8/8/3p4/8/4P3/4K3 w - - 0 1"));
+    ASSERT_NO_FATAL_FAILURE(playWithoutEnding(g,
+        {"e2e4", "e8d8", "e1d1", "d8e8", "d1e1", "e8d8", "e1d1", "d8e8", "d1e1"}));
+
+    ASSERT_TRUE(g.makeMove("e8d8"));
+    EXPECT_EQ(g.status(), ChessGame::Status::Draw);
+}
+
+// A double step does not make the position different if the pawn cannot be
+// captured.
+TEST(ChessGame, threefoldRepetitionNoEnPassantTest)
+{
+    ChessGame g;
+    ASSERT_TRUE(g.loadFEN("4k3/8/8/8/7p/8/4P3/4K3 w - - 0 1"));
+    ASSERT_NO_FATAL_FAILURE(playWithoutEnding(g,
+        {"e2e4", "e8d8", "e1d1", "d8e8", "d1e1", "e8d8", "e1d1", "d8e8"}));
+
+    ASSERT_TRUE(g.makeMove("d1e1"));
+    EXPECT_EQ(g.status(), ChessGame::Status::Draw);
+}
+
+TEST(ChessGame, threefoldRepetitionLoadFENTest)
+{
+    ChessGame g;
+    ASSERT_NO_FATAL_FAILURE(playWithoutEnding(g,
+        {"g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6"}));
+    const std::string fen = g.getFEN(); // this position has occurred twice
+    ASSERT_NO_FATAL_FAILURE(playWithoutEnding(g, {"f3g1"}));
+
+    // positions from before loading do not count
+    ASSERT_TRUE(g.loadFEN(fen));
+    ASSERT_NO_FATAL_FAILURE(playWithoutEnding(g,
+        {"f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8", "g1f3"}));
+
+    // the loaded position does
+    ASSERT_TRUE(g.makeMove("g8f6"));
+    EXPECT_EQ(g.status(), ChessGame::Status::Draw);
+}
+
+TEST(ChessGame, threefoldRepetitionInvalidFENTest)
+{
+    ChessGame g;
+    ASSERT_NO_FATAL_FAILURE(playWithoutEnding(g,
+        {"g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1"}));
+
+    // the position and its history are unchanged
+    ASSERT_FALSE(g.loadFEN("invalid"));
+    ASSERT_TRUE(g.makeMove("f6g8"));
+    EXPECT_EQ(g.status(), ChessGame::Status::Draw);
 }

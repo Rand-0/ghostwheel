@@ -306,6 +306,66 @@ constexpr std::array<std::array<Direction, 64>, 64> MOVE_DIRECTION_LOOKUP_TABLE 
 // half-moves without a capture or pawn move before a draw (50 moves each)
 constexpr unsigned FIFTY_MOVE_RULE_HALFMOVES = 100;
 
+// occurrences of the same position before a draw
+constexpr unsigned REPETITION_RULE_OCCURRENCES = 3;
+
+// random numbers used to calculate Zobrist keys of positions
+struct ZobristTable
+{
+    uint64_t pieces[2][6][64]; // [is black][piece type][square]
+    uint64_t castling[16]; // every combination of castling rights
+    uint64_t en_passant[8]; // column of the pawn which can be captured
+    uint64_t black_moves;
+};
+
+// the numbers are generated with the SplitMix64 algorithm
+constexpr ZobristTable calculateZobristTable()
+{
+    ZobristTable table{};
+    uint64_t state = 3042458145;
+
+    auto next = [&state]() constexpr
+    {
+        state += 0x9E3779B97F4A7C15;
+        uint64_t x = state;
+        x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9;
+        x = (x ^ (x >> 27)) * 0x94D049BB133111EB;
+        return x ^ (x >> 31);
+    };
+
+    for (auto& player : table.pieces)
+    {
+        for (auto& piece : player)
+        {
+            for (auto& square : piece)
+            {
+                square = next();
+            }
+        }
+    }
+
+    for (auto& rights : table.castling)
+    {
+        rights = next();
+    }
+
+    for (auto& column : table.en_passant)
+    {
+        column = next();
+    }
+
+    table.black_moves = next();
+    return table;
+}
+
+constexpr ZobristTable ZOBRIST = calculateZobristTable();
+
+inline uint64_t __attribute__((always_inline)) pieceKey(
+bool is_black, ChessGame::Piece piece, unsigned square)
+{
+    return ZOBRIST.pieces[is_black][static_cast<unsigned>(piece)][square];
+}
+
 // determine if, to find the first piece, which blocks the movement of bishop,
 // rook or queen (sliding pieces), the mask must be scanned from the least or
 // most significant bit?
@@ -924,6 +984,94 @@ bool ChessGame::isDead() const
     return false;
 }
 
+uint64_t ChessGame::calculatePlacementKey() const
+{
+    uint64_t key = 0;
+    uint64_t iterator = white_ | black_;
+
+    while (iterator)
+    {
+        const int square = ctz(iterator);
+        const uint64_t square_mask = uint64_t(1) << square;
+        key ^= pieceKey(square_mask & black_, getPieceOnSquare(square_mask), square);
+        iterator ^= square_mask;
+    }
+
+    return key;
+}
+
+uint64_t ChessGame::placementKeyChange(const Move& move) const
+{
+    const Piece placed_piece = move.promotion ? move.promotion_piece : move.moved_piece;
+
+    uint64_t change = pieceKey(isBlacksMove_, move.moved_piece, move.src_square)
+        ^ pieceKey(isBlacksMove_, placed_piece, move.trg_square);
+
+    if (move.capture)
+    {
+        unsigned captured_square = move.trg_square;
+
+        if (move.en_passant)
+        {
+            captured_square += isBlacksMove_ ? 8 : -8;
+        }
+
+        change ^= pieceKey(!isBlacksMove_, move.captured_piece, captured_square);
+    }
+
+    if (move.castling)
+    {
+        const bool is_short = move.trg_square < move.src_square;
+        const unsigned rook_from = is_short ? move.src_square - 3 : move.src_square + 4;
+        const unsigned rook_to = is_short ? move.src_square - 1 : move.src_square + 1;
+
+        change ^= pieceKey(isBlacksMove_, Piece::rook, rook_from)
+            ^ pieceKey(isBlacksMove_, Piece::rook, rook_to);
+    }
+
+    return change;
+}
+
+uint64_t ChessGame::repetitionKey() const
+{
+    const unsigned castling_rights =
+        castlingSB_ | (castlingSW_ << 1) | (castlingLB_ << 2) | (castlingLW_ << 3);
+
+    uint64_t key = placementKey_ ^ ZOBRIST.castling[castling_rights];
+
+    if (enPassant_)
+    {
+        key ^= ZOBRIST.en_passant[enPassantSquare() % 8];
+    }
+
+    if (isBlacksMove_)
+    {
+        key ^= ZOBRIST.black_moves;
+    }
+
+    return key;
+}
+
+bool ChessGame::isThreefoldRepetition() const
+{
+    const uint64_t current = positionHistory_.back();
+    unsigned n_occurrences = 1;
+
+    // only every second position has the same player to move
+    for (std::size_t i = positionHistory_.size() - 1; i >= 2;)
+    {
+        i -= 2;
+
+        if (positionHistory_[i] == current
+            && ++n_occurrences == REPETITION_RULE_OCCURRENCES)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 unsigned int ChessGame::toSquareIndex(unsigned row, unsigned col)
 {
     if (row >= 8 || col >= 8)
@@ -1021,6 +1169,8 @@ ChessGame::ChessGame() :
         end_(Status::InProgress)
 {
     isCheck_ = update();
+    placementKey_ = calculatePlacementKey();
+    positionHistory_ = {repetitionKey()};
 }
         
 bool ChessGame::operator==(const ChessGame& rhs) const
@@ -1228,6 +1378,8 @@ bool ChessGame::loadFEN(const std::string& position_string)
     nNonCaptures_ = n_halfmoves;
     nFullMoves_ = n_fullmoves;
     isCheck_ = update();
+    placementKey_ = calculatePlacementKey();
+    positionHistory_ = {repetitionKey()};
     return true;
 }
 
@@ -1532,6 +1684,8 @@ ChessGame::Status ChessGame::makeMove(unsigned move_index)
             "Assert failed: move is supposed to capture but does not capture any piece");
 #endif
     
+    placementKey_ ^= placementKeyChange(move);
+
     // capturing opponent's pieces
     opponents &= ~to;
     pawns_ &= ~to;
@@ -1676,6 +1830,8 @@ ChessGame::Status ChessGame::makeMove(unsigned move_index)
     assert((pawns_ | knights_ | bishops_ | rooks_ | queens_ | kings_) ==
             (black_ | white_),
         "Color masks do not match piece type masks");
+    assert(placementKey_ == calculatePlacementKey(),
+        "Incrementally updated placement key is invalid");
 #endif
     
 #ifdef MOVE_HISTORY
@@ -1700,6 +1856,8 @@ ChessGame::Status ChessGame::makeMove(unsigned move_index)
     if (move.capture || move.moved_piece == Piece::pawn)
     {
         nNonCaptures_ = 0;
+        // none of the previous positions can occur again
+        positionHistory_.clear();
     }
     else if (++nNonCaptures_ >= FIFTY_MOVE_RULE_HALFMOVES)
     {
@@ -1707,7 +1865,9 @@ ChessGame::Status ChessGame::makeMove(unsigned move_index)
         return end_ = Status::Draw;
     }
     
-    if (isDead())
+    positionHistory_.push_back(repetitionKey());
+
+    if (isDead() || isThreefoldRepetition())
     {
         moves_.clear();
         return end_ = Status::Draw;

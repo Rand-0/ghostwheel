@@ -105,6 +105,14 @@ private:
 
     // was the last move a check?
     bool isCheck_;
+
+    // Zobrist key of the pieces on the board, updated incrementally after each
+    // move (see calculatePlacementKey())
+    uint64_t placementKey_;
+
+    // keys of all positions since the last capture or pawn move, including the
+    // current one (see repetitionKey())
+    std::vector<uint64_t> positionHistory_;
     
 #ifdef MOVE_HISTORY
     std::vector<uint8_t> moveHistory_;
@@ -163,6 +171,21 @@ private:
     // Check if current position is dead - i.e. neither player can checkmate
     // another.
     bool isDead() const;
+
+    // Calculates the value of placementKey_ from scratch.
+    uint64_t calculatePlacementKey() const;
+
+    // Calculates the difference (XOR) which the given move makes to
+    // placementKey_. Must be called before the move is made.
+    uint64_t placementKeyChange(const Move& move) const;
+
+    // Returns Zobrist key of the current position as defined by the threefold
+    // repetition rule. Unlike hash(), does not depend on the non-capture counter
+    // or the game status, so it is equal for repeated positions.
+    uint64_t repetitionKey() const;
+
+    // Check if the current position has occurred for at least the third time.
+    bool isThreefoldRepetition() const;
 
     // Convert from row and column coordinates to square index
     static unsigned int toSquareIndex(unsigned row, unsigned col);

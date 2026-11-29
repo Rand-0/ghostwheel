@@ -347,6 +347,64 @@ TEST(Engine, doesNotAllowMateInOneTest)
     }
 }
 
+/// Threefold repetition
+
+TEST(Engine, repeatsPositionToDrawLostGameTest)
+{
+    // moving the knight back to a1 is the third occurrence of the first position,
+    // every other move leaves black with an overwhelming advantage
+    const ChessGame game = afterMoves(
+        fromFEN("qrr1k3/8/8/8/8/8/7K/N7 b - - 0 1"),
+        {"e8e7", "a1b3", "e7e8", "b3a1", "e8e7", "a1b3", "e7e8"});
+
+    for (std::uint32_t seed : SEEDS)
+    {
+        SCOPED_TRACE(seed);
+        Engine engine(seed);
+        engine.loadGame(game);
+
+        const int move = engine.calcNextMoveIterations(5000);
+
+        ASSERT_TRUE(isLegal(game, move));
+        EXPECT_EQ(ChessGame::asUCI(game.possibleMoves()[move]), "b3a1");
+    }
+}
+
+// Whether a position is a draw by repetition depends on the moves which led to
+// it, but the node of its parent can be shared by many sequences of moves.
+TEST(Engine, searchesPositionsCloseToRepetitionTest)
+{
+    const ChessGame game = afterMoves(
+        fromFEN("k7/8/p7/8/8/P7/8/K7 w - - 0 1"),
+        {"a1a2", "a8a7", "a2a1", "a7a8", "a1b1", "a8b8", "b1a1", "b8b7"});
+
+    for (std::uint32_t seed : SEEDS)
+    {
+        SCOPED_TRACE(seed);
+        Engine engine(seed);
+        engine.loadGame(game);
+
+        int move = -1;
+        ASSERT_NO_THROW(move = engine.calcNextMoveIterations(20000));
+
+        EXPECT_TRUE(isLegal(game, move));
+        const Engine::Node* root = engine.findNode(game.hash());
+        ASSERT_NE(root, nullptr);
+        EXPECT_EQ(root->denominator, 20000u);
+    }
+}
+
+TEST(Engine, gameDrawnByRepetitionThrowsTest)
+{
+    const ChessGame game = afterMoves(ChessGame(),
+        {"g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"});
+    ASSERT_EQ(game.status(), ChessGame::Status::Draw);
+    Engine engine(1);
+    engine.loadGame(game);
+
+    EXPECT_THROW(engine.calcNextMoveIterations(100), std::logic_error);
+}
+
 /// Contracts of the calcNextMove functions
 
 TEST(Engine, noSearchThrowsTest)
