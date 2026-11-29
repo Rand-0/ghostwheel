@@ -21,6 +21,8 @@ add_executable(ghostwheel
     gui/main.cpp 
     gui/chessgui.hpp 
     gui/chessgui.cpp 
+    gui/engineworker.hpp
+    gui/engineworker.cpp
     gui/qml.qrc)
 target_include_directories(ghostwheel PUBLIC gui)
 target_link_libraries(ghostwheel PUBLIC chess_core chess_engine Qt5::Core Qt5::Quick Qt5::Svg Qt5::Widgets)
