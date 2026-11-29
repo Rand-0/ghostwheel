@@ -1020,7 +1020,7 @@ ChessGame::ChessGame() :
         nFullMoves_(1),
         end_(Status::InProgress)
 {
-    update();
+    isCheck_ = update();
 }
         
 bool ChessGame::operator==(const ChessGame& rhs) const
@@ -1166,26 +1166,34 @@ bool ChessGame::loadFEN(const std::string& position_string)
 
     if (en_passant.size() == 2)
     {
-        vector_t pos = { en_passant[0] - 'a', en_passant[1] - '0' };
-        vector_t strt_pos = pos + vector_t{0, 1};
-        vector_t end_pos  = pos - vector_t{0, 1};
-        
-        if (!isBlacksMove_)
-        {
-            std::swap(strt_pos, end_pos);
-        }
-        
-        if (withinBounds(pos) && withinBounds(strt_pos) && withinBounds(end_pos))
-        {
-            prevMove_.moved_piece = Piece::pawn;
-            prevMove_.src_square = strt_pos.x + 8 * strt_pos.y;
-            prevMove_.trg_square = end_pos.x  + 8 * end_pos.y;
-        }
-        else
+        // the rank of the passed square depends on which player made the double step
+        const bool valid_square = en_passant[0] >= 'a' && en_passant[0] <= 'h'
+            && en_passant[1] == (isBlacksMove_ ? '3' : '6');
+
+        if (!valid_square)
         {
             *this = copy;
             return false;
         }
+
+        const int passed_square = toSquareIndex(en_passant);
+        const int step = isBlacksMove_ ? 8 : -8;
+        const int src_square = passed_square - step;
+        const int trg_square = passed_square + step;
+
+        const uint64_t opponents_pawns = pawns_ & (isBlacksMove_ ? white_ : black_);
+        const uint64_t must_be_empty = (uint64_t(1) << passed_square) | (uint64_t(1) << src_square);
+
+        // capturing a pawn which isn't there would corrupt the board
+        if (!(opponents_pawns & (uint64_t(1) << trg_square)) || ((white_ | black_) & must_be_empty))
+        {
+            *this = copy;
+            return false;
+        }
+
+        prevMove_.moved_piece = Piece::pawn;
+        prevMove_.src_square = src_square;
+        prevMove_.trg_square = trg_square;
     }
     else if (en_passant.size() != 1 || en_passant[0] != '-')
     {
@@ -1219,7 +1227,7 @@ bool ChessGame::loadFEN(const std::string& position_string)
     
     nNonCaptures_ = n_halfmoves;
     nFullMoves_ = n_fullmoves;
-    update();
+    isCheck_ = update();
     return true;
 }
 
@@ -1276,7 +1284,7 @@ std::string ChessGame::getFEN() const
             empty_square_cnt = 0;            
         }
 
-        if (is_rank_boundary)
+        if (is_rank_boundary && square_index != 63)
         {
             result += '/';
         }
@@ -1289,6 +1297,11 @@ std::string ChessGame::getFEN() const
         {
             empty_square_cnt += 1;
         }
+    }
+
+    if (empty_square_cnt)
+    {
+        result += std::to_string(empty_square_cnt);
     }
 
     result += ' ';
