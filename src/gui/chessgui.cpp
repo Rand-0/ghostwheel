@@ -61,9 +61,6 @@ ChessGui::ChessGui(QQmlEngine *engine, QQuickItem *parent)
     for (auto p : pieces)
     {
         addPiece(pieceTypeToString(std::get<2>(p)), std::get<0>(p), std::get<1>(p));
-        QObject::connect(
-                    pieceVector_.back(), SIGNAL(selected(int)),
-                    this, SLOT(pieceSelected(int)));
     }
 }
 
@@ -89,6 +86,10 @@ void ChessGui::addPiece(const QByteArray &type, int square_id, bool is_black)
     // start on-behavior animation by setting initial properties
     item_instance->setProperty("type", type);
     item_instance->setProperty("square_id", square_id);
+
+    QObject::connect(
+                item_instance, SIGNAL(selected(int)),
+                this, SLOT(pieceSelected(int)));
 
     pieceVector_.push_back(item_instance);
 }
