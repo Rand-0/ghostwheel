@@ -1931,7 +1931,7 @@ std::string ChessGame::asUCI(const Move &move)
     std::string uci_string;
     uci_string += toAlgebraicNotation(move.src_square);
     uci_string += toAlgebraicNotation(move.trg_square);
-    if (move.en_passant)
+    if (move.promotion)
     {
         switch (move.promotion_piece)
         {
